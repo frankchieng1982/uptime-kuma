@@ -330,6 +330,15 @@ export default {
             }
             return `group${this.$root.publicGroupList.indexOf(group)}`;
         },
+
+        /**
+         * Get hourly uptime data for a monitor
+         * @param {number} monitorId Id of the monitor
+         * @returns {Array} Hourly uptime data array
+         */
+        getHourlyData(monitorId) {
+            return this.$root.hourlyUptimeData?.[monitorId] ?? [];
+        },
     },
 };
 </script>

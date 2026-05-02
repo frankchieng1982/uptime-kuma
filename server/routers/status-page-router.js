@@ -99,7 +99,7 @@ router.get("/api/status-page/heartbeat/:slug", cache("1 minutes"), async (reques
 
             const uptimeCalculator = await UptimeCalculator.getUptimeCalculator(monitorID);
             uptimeList[`${monitorID}_24`] = uptimeCalculator.get24Hour().uptime;
-            hourlyUptimeData[monitorID] = uptimeCalculator.getDataArray(24, "hour");
+            hourlyUptimeData[monitorID] = uptimeCalculator.getDataArrayTreatingPendingAsUp(24, "hour");
         }
 
         response.json({

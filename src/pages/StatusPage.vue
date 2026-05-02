@@ -506,6 +506,7 @@
                     :show-tags="config.showTags"
                     :show-certificate-expiry="config.showCertificateExpiry"
                     :show-only-last-heartbeat="config.showOnlyLastHeartbeat"
+                    :show24h-uptime-grid="config.show24hUptimeGrid"
                 />
             </div>
 
