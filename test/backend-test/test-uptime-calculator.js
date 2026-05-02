@@ -506,7 +506,7 @@ describe("Uptime Calculator", () => {
             assert.strictEqual(data.up, 0);
         });
 
-        test("getDataArray() treats PENDING as DOWN for uptime calculation", async () => {
+        test("getDataArray() treats PENDING as separate counter, not as DOWN", async () => {
             UptimeCalculator.currentDate = dayjs.utc("2023-08-12 20:46:59");
 
             let c = new UptimeCalculator();
@@ -518,7 +518,8 @@ describe("Uptime Calculator", () => {
             assert.ok(dataArray.length > 0);
 
             let lastHour = dataArray[dataArray.length - 1];
-            assert.strictEqual(lastHour.down, 2);
+            assert.strictEqual(lastHour.pending, 2);
+            assert.strictEqual(lastHour.down, 0);
             assert.strictEqual(lastHour.up, 1);
         });
 
@@ -552,10 +553,12 @@ describe("Uptime Calculator", () => {
             let regularLast = regularArray[regularArray.length - 1];
             let treatedLast = treatedArray[treatedArray.length - 1];
 
-            assert.strictEqual(regularLast.down, 1);
+            assert.strictEqual(regularLast.pending, 1);
             assert.strictEqual(regularLast.up, 1);
+            assert.strictEqual(regularLast.down, 0);
 
             assert.strictEqual(treatedLast.up, 2);
+            assert.strictEqual(treatedLast.pending, undefined);
             assert.strictEqual(treatedLast.down, 0);
         });
 

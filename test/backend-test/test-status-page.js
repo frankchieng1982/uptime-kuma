@@ -9,6 +9,8 @@ const {
     STATUS_PAGE_PARTIAL_DOWN,
     STATUS_PAGE_MAINTENANCE,
 } = require("../../src/util");
+const { UptimeCalculator } = require("../../server/uptime-calculator");
+const { UP, DOWN, PENDING, MAINTENANCE } = require("../../src/util");
 
 dayjs.extend(utc);
 
@@ -42,6 +44,46 @@ describe("StatusPage", () => {
         test("returns '?' for unknown status values", () => {
             const description = StatusPage.getStatusDescription(999);
             assert.strictEqual(description, "?");
+        });
+    });
+
+    describe("24h Uptime Grid API behavior", () => {
+        test("getDataArrayTreatingPendingAsUp returns hourly data for status page grid", async () => {
+            UptimeCalculator.currentDate = dayjs.utc("2023-08-12 20:46:59");
+
+            let c = new UptimeCalculator();
+            await c.update(UP);
+            await c.update(PENDING);
+            await c.update(PENDING);
+            await c.update(DOWN);
+            await c.update(MAINTENANCE);
+
+            let data = c.getDataArrayTreatingPendingAsUp(24, "hour");
+            assert.ok(data.length > 0);
+
+            let lastHour = data[data.length - 1];
+            assert.strictEqual(lastHour.up, 4);
+            assert.strictEqual(lastHour.pending, undefined);
+            assert.strictEqual(lastHour.maintenance, undefined);
+            assert.strictEqual(lastHour.down, 1);
+        });
+
+        test("regular getDataArray keeps pending separate from down", async () => {
+            UptimeCalculator.currentDate = dayjs.utc("2023-08-12 20:46:59");
+
+            let c = new UptimeCalculator();
+            await c.update(PENDING);
+            await c.update(PENDING);
+            await c.update(DOWN);
+            await c.update(UP);
+
+            let data = c.getDataArray(24, "hour");
+            assert.ok(data.length > 0);
+
+            let lastHour = data[data.length - 1];
+            assert.strictEqual(lastHour.pending, 2);
+            assert.strictEqual(lastHour.down, 1);
+            assert.strictEqual(lastHour.up, 1);
         });
     });
 
