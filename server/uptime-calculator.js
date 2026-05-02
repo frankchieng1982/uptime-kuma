@@ -232,6 +232,10 @@ class UptimeCalculator {
             minutelyData.maintenance = minutelyData.maintenance ? minutelyData.maintenance + 1 : 1;
             hourlyData.maintenance = hourlyData.maintenance ? hourlyData.maintenance + 1 : 1;
             dailyData.maintenance = dailyData.maintenance ? dailyData.maintenance + 1 : 1;
+        } else if (status === PENDING) {
+            minutelyData.pending = minutelyData.pending ? minutelyData.pending + 1 : 1;
+            hourlyData.pending = hourlyData.pending ? hourlyData.pending + 1 : 1;
+            dailyData.pending = dailyData.pending ? dailyData.pending + 1 : 1;
         } else if (flatStatus === UP) {
             minutelyData.up += 1;
             hourlyData.up += 1;
@@ -542,16 +546,91 @@ class UptimeCalculator {
      * @returns {UP|DOWN|PENDING} The flat status
      * @throws {Error} Invalid status
      */
-    flatStatus(status) {
+    flatStatus(status, treatPendingAsUp = false) {
         switch (status) {
             case UP:
             case MAINTENANCE:
                 return UP;
-            case DOWN:
             case PENDING:
+                return treatPendingAsUp ? UP : DOWN;
+            case DOWN:
                 return DOWN;
         }
         throw new Error("Invalid status");
+    }
+
+    getDataArrayTreatingPendingAsUp(num, type = "day") {
+        if (type === "hour" && num > 24 * 30) {
+            throw new Error("The maximum number of hours is 720");
+        }
+        if (type === "minute" && num > 24 * 60) {
+            throw new Error("The maximum number of minutes is 1440");
+        }
+
+        let key = this.getKey(this.getCurrentDate(), type);
+        let result = [];
+
+        let endTimestamp;
+        switch (type) {
+            case "day":
+                endTimestamp = key - 86400 * (num - 1);
+                break;
+            case "hour":
+                endTimestamp = key - 3600 * (num - 1);
+                break;
+            case "minute":
+                endTimestamp = key - 60 * (num - 1);
+                break;
+            default:
+                throw new Error("Invalid type");
+        }
+
+        while (key >= endTimestamp) {
+            let data;
+            switch (type) {
+                case "day":
+                    data = this.dailyUptimeDataList[key];
+                    break;
+                case "hour":
+                    data = this.hourlyUptimeDataList[key];
+                    break;
+                case "minute":
+                    data = this.minutelyUptimeDataList[key];
+                    break;
+                default:
+                    throw new Error("Invalid type");
+            }
+
+            if (data) {
+                let adjustedData = { ...data };
+                if (adjustedData.maintenance) {
+                    adjustedData.up += adjustedData.maintenance;
+                    delete adjustedData.maintenance;
+                }
+                if (adjustedData.pending) {
+                    adjustedData.up += adjustedData.pending;
+                    delete adjustedData.pending;
+                }
+                adjustedData.timestamp = key;
+                result.push(adjustedData);
+            }
+
+            switch (type) {
+                case "day":
+                    key -= 86400;
+                    break;
+                case "hour":
+                    key -= 3600;
+                    break;
+                case "minute":
+                    key -= 60;
+                    break;
+                default:
+                    throw new Error("Invalid type");
+            }
+        }
+
+        return result;
     }
 
     /**
