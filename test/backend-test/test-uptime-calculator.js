@@ -481,6 +481,102 @@ describe("Uptime Calculator", () => {
             }
         );
     });
+
+    describe("PENDING status handling", () => {
+        test("flatStatus(PENDING) returns DOWN by default", () => {
+            let c = new UptimeCalculator();
+            assert.strictEqual(c.flatStatus(PENDING), DOWN);
+        });
+
+        test("flatStatus(PENDING, true) returns UP when treatPendingAsUp is true", () => {
+            let c = new UptimeCalculator();
+            assert.strictEqual(c.flatStatus(PENDING, true), UP);
+        });
+
+        test("update() with PENDING increments pending counter, not down", async () => {
+            UptimeCalculator.currentDate = dayjs.utc("2023-08-12 20:47:20");
+            let c = new UptimeCalculator();
+            await c.update(PENDING);
+
+            let key = c.getHourlyKey(dayjs.utc("2023-08-12 20:00:00"));
+            let data = c.hourlyUptimeDataList[key];
+
+            assert.strictEqual(data.pending, 1);
+            assert.strictEqual(data.down, 0);
+            assert.strictEqual(data.up, 0);
+        });
+
+        test("getDataArray() treats PENDING as separate counter, not as DOWN", async () => {
+            UptimeCalculator.currentDate = dayjs.utc("2023-08-12 20:46:59");
+
+            let c = new UptimeCalculator();
+            await c.update(PENDING);
+            await c.update(PENDING);
+            await c.update(UP);
+
+            let dataArray = c.getDataArray(24, "hour");
+            assert.ok(dataArray.length > 0);
+
+            let lastHour = dataArray[dataArray.length - 1];
+            assert.strictEqual(lastHour.pending, 2);
+            assert.strictEqual(lastHour.down, 0);
+            assert.strictEqual(lastHour.up, 1);
+        });
+
+        test("getDataArrayTreatingPendingAsUp() treats PENDING as UP", async () => {
+            UptimeCalculator.currentDate = dayjs.utc("2023-08-12 20:46:59");
+
+            let c = new UptimeCalculator();
+            await c.update(PENDING);
+            await c.update(PENDING);
+            await c.update(UP);
+
+            let dataArray = c.getDataArrayTreatingPendingAsUp(24, "hour");
+            assert.ok(dataArray.length > 0);
+
+            let lastHour = dataArray[dataArray.length - 1];
+            assert.strictEqual(lastHour.pending, undefined);
+            assert.strictEqual(lastHour.up, 3);
+            assert.strictEqual(lastHour.down, 0);
+        });
+
+        test("getDataArrayTreatingPendingAsUp() does not affect regular getDataArray", async () => {
+            UptimeCalculator.currentDate = dayjs.utc("2023-08-12 20:46:59");
+
+            let c = new UptimeCalculator();
+            await c.update(PENDING);
+            await c.update(UP);
+
+            let regularArray = c.getDataArray(24, "hour");
+            let treatedArray = c.getDataArrayTreatingPendingAsUp(24, "hour");
+
+            let regularLast = regularArray[regularArray.length - 1];
+            let treatedLast = treatedArray[treatedArray.length - 1];
+
+            assert.strictEqual(regularLast.pending, 1);
+            assert.strictEqual(regularLast.up, 1);
+            assert.strictEqual(regularLast.down, 0);
+
+            assert.strictEqual(treatedLast.up, 2);
+            assert.strictEqual(treatedLast.pending, undefined);
+            assert.strictEqual(treatedLast.down, 0);
+        });
+
+        test("getDataArrayTreatingPendingAsUp() also treats MAINTENANCE as UP", async () => {
+            UptimeCalculator.currentDate = dayjs.utc("2023-08-12 20:46:59");
+
+            let c = new UptimeCalculator();
+            await c.update(MAINTENANCE);
+            await c.update(UP);
+
+            let dataArray = c.getDataArrayTreatingPendingAsUp(24, "hour");
+            let lastHour = dataArray[dataArray.length - 1];
+
+            assert.strictEqual(lastHour.maintenance, undefined);
+            assert.strictEqual(lastHour.up, 2);
+            assert.strictEqual(lastHour.down, 0);
+        });
+    });
 });
 
 /**
